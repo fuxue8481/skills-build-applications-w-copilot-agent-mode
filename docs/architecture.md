@@ -30,13 +30,13 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: React 19 with Vite, React Router, and Bootstrap. Every component loads data through the shared `getJson` helper in `src/api/client.ts`, which resolves the base URL from `import.meta.env.VITE_API_BASE_URL` and falls back to relative `/api` paths so the Vite proxy on port 5173 reaches the API on port 8000. Each view renders a `role="status"` loading state, a `role="alert"` error state, and an explicit empty state when no records exist.
+- Logic tier decision: Express with TypeScript on port 8000. Thin routes in `src/routes/api.ts` delegate to services in `src/services/octofitService.ts`. Services validate payload shape and ID format at the boundary and translate invalid input into deliberate 4xx responses, so Mongoose cast errors never surface as 500s.
+- Data tier decision: Mongoose models for User, Team, Activity, and Workout on MongoDB port 27017, each with required-field validation. The seed script upserts deterministic records keyed by natural identifiers, making repeated runs idempotent without clearing unrelated application records.
+- Activity tracking approach: `GET /api/activities` lists stored activities. `POST /api/activities` requires well-formed `userId` and `teamId` values that reference existing records, validates `type` and positive `minutes`, stores `user`, `team`, `type`, and `minutes`, computes `points` from minutes, and stamps `occurredAt` at creation time.
+- Team management approach: `GET /api/teams` lists teams with their members. `POST /api/teams` rejects a missing or blank `name` with `400`, preserves the submitted `name` and `mascot`, and stores member references to seeded users so listings keep the submitted values.
+- Leaderboard approach: Aggregate activity `points` grouped by team, sort teams by `totalPoints` descending, and return each entry with `teamName`, `totalPoints`, and a 1-based `rank` assigned after sorting.
+- Workout suggestions approach: Resolve the seeded user by the `:userEmail` path parameter and return `404` when no user matches. For a known user, inspect recent activities and the stored goal, then return suggestions whose first `focus` matches the goal or the most recent activity pattern, each with a human-readable `reason`.
 
 ## Test plan
 
@@ -47,3 +47,5 @@ Record the commands you run and what each failure means.
 - Frontend command: `npm test --prefix octofit-tracker/frontend`
 - Backend build command: `npm run build --prefix octofit-tracker/backend`
 - Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+
+Baseline: run the data and API suites first to capture the red baseline from the intentionally incomplete implementation points, then implement in tier order (data, API, frontend), re-running the matching suite after each tier. A data-suite failure means the models or seed contract is unmet; an API-suite failure means route or service behavior diverges from the contract table above; a frontend failure means a component is not loading through the shared client or is missing a required state. Builds must stay green before moving to the next step.
